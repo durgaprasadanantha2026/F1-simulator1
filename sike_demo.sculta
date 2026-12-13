@@ -1,0 +1,53 @@
+units("mm")
+
+# Monte Carlo Harbor - Belle Époque buildings
+# Based on the Formula 1 Simulator document specifications
+
+# Main hotel facade - symmetrical with windows
+hotel = box(12, 8, 30, at=(0, 0, 0))
+  | bevel(vertical, 0.3, segs=3)
+  | shell(0.2, open_top=true)
+  | mat("limestone", color=(0.85, 0.82, 0.78), metallic=0.1, roughness=0.45)
+  | move(0, 4, 0)
+
+# Wrought-iron balconies - created individually and positioned
+balcony1 = box(2, 0.3, 8, at=(0, 6.8, 0))
+  | mat("iron", color=(0.35, 0.35, 0.38), metallic=0.85, roughness=0.3)
+  | move(-4, 0, 0)
+
+balcony2 = box(2, 0.3, 8, at=(0, 6.8, 0))
+  | mat("iron", color=(0.35, 0.35, 0.38), metallic=0.85, roughness=0.3)
+  | move(0, 0, 0)
+
+balcony3 = box(2, 0.3, 8, at=(0, 6.8, 0))
+  | mat("iron", color=(0.35, 0.35, 0.38), metallic=0.85, roughness=0.3)
+  | move(4, 0, 0)
+
+# Palm trees - using cone with base radius and top radius
+# Pine-like shape: tall cone with Segments
+palm = cone(0.2, 0.1, 12, segs=16, at=(0, 0, 0))
+  | mat("palm", color=(0.18, 0.52, 0.14), metallic=0.0, roughness=0.7)
+  | move(5, -2, 0)
+
+# Harbor water with reflections
+water = box(80, 5, 80, at=(0, -2.5, 0))
+  | mat("water", color=(0.1, 0.25, 0.45), metallic=0.0, roughness=0.1, transmission=0.9, ior=1.33)
+  | move(0, 0, 0)
+
+# Street lamps - 7 lamps along the harbor
+# Using cylinder for lamp post and sphere for top
+lamp_post = cyl(0.1, 6, segs=16, at=(0, 0, 0))
+lamp_top = sphere(0.3, segs=16, at=(0, 5.8, 0))
+
+lamp1 = lamp_post | add(lamp_top) | move(-35, 0, 0)
+lamp2 = lamp_post | add(lamp_top) | move(-30, 0, 0)
+lamp3 = lamp_post | add(lamp_top) | move(-25, 0, 0)
+lamp4 = lamp_post | add(lamp_top) | move(-20, 0, 0)
+lamp5 = lamp_post | add(lamp_top) | move(-15, 0, 0)
+lamp6 = lamp_post | add(lamp_top) | move(-10, 0, 0)
+lamp7 = lamp_post | add(lamp_top) | move(-5, 0, 0)
+
+# Final scene assembly - combining all parts using add()
+scene = hotel | add(balcony1) | add(balcony2) | add(balcony3) | add(palm) | add(water) | add(lamp1) | add(lamp2) | add(lamp3) | add(lamp4) | add(lamp5) | add(lamp6) | add(lamp7)
+
+# The --scene flag in the CLI eval command will export all named parts together

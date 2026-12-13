@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#120e22" />
+    <title>Formula 1 Simulator — Street Racing: 7 World Cities</title>
+    <meta name="description" content="Ultra-realistic browser-based Formula 1 street racing game across 7 world cities with PBR architecture, realistic cars, sound effects, damage system, and mobile touch or tilt controls" />
+    <meta property="og:title" content="Formula 1 Simulator — 7 World Cities" />
+    <meta property="og:description" content="Ultra-realistic browser-based F1 street racing with photorealistic PBR cars, sound effects, damage system, and mobile touch or tilt controls" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Formula 1 Simulator — 7 World Cities" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      /* Intro sequence styles */
+      #intro-screen {
+        position: fixed;
+        inset: 0;
+        background: #120e22;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #f8f3ff;
+        transition: opacity 1s ease-out;
+      }
+      
+      #intro-screen.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      
+      #intro-title {
+        font-size: 48px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 8px;
+        margin-bottom: 32px;
+        opacity: 0;
+        animation: titleFadeIn 1s ease-out 0.3s forwards;
+      }
+      
+      @keyframes titleFadeIn {
+        to { opacity: 1; transform: scale(1.1) translateY(-10px); }
+      }
+      
+      #intro-subtitle {
+        font-size: 16px;
+        opacity: 0;
+        animation: subtitleFadeIn 1s ease-out 0.5s forwards;
+      }
+      
+      @keyframes subtitleFadeIn {
+        to { opacity: 1; }
+      }
+      
+      #intro-load {
+        width: 40px;
+        height: 40px;
+        border: 3px solid #3fe0c5;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 32px 0;
+        opacity: 0;
+        animation: loadFadeIn 1s ease-out 0.7s forwards;
+      }
+      
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+      
+      @keyframes loadFadeIn {
+        to { opacity: 1; }
+      }
+      
+      #game-canvas-wrapper {
+        position: fixed;
+        inset: 0;
+        background: #120e22;
+        z-index: 0;
+        display: none;
+      }
+      
+      #game-canvas-wrapper.visible {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Intro screen -->
+      <div id="intro-screen">
+        <div id="intro-title">FORMULA 1 SIMULATOR</div>
+        <div id="intro-subtitle">Street Racing · 7 World Cities</div>
+        <div id="intro-load"></div>
+      </div>
+      
+      <!-- Game canvas wrapper -->
+      <div id="game-canvas-wrapper"></div>
+      
+      <!-- Showcase navigation (hidden during intro) -->
+      <div class="fb-dock" style="position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); gap: 12px; pointer-events: auto; display: none;">
+        <button class="btn primary" onclick="launchGame('monte-carlo')">Launch Game</button>
+        <button class="btn" onclick="showCity('monte-carlo')">Monte Carlo</button>
+        <button class="btn" onclick="showCity('venice')">Venice</button>
+        <button class="btn" onclick="showCity('milan')">Milan</button>
+        <button class="btn" onclick="showCity('vegas')">Vegas</button>
+        <button class="btn" onclick="showCity('silverstone')">Silverstone</button>
+        <button class="btn" onclick="showCity('tokyo')">Tokyo</button>
+        <button class="btn" onclick="showCity('marina')">Marina Bay</button>
+      </div>
+
+      <!-- Audio controls -->
+      <div class="fb-dock" style="position: fixed; top: 24px; left: 24px; gap: 8px; pointer-events: auto;">
+        <button class="btn icon-btn" onclick="toggleBrakeSound()" title="Brake Sound: ON">🔊</button>
+        <button class="btn icon-btn" onclick="toggleCrashSound()" title="Crash Sound: ON">💥</button>
+        <button class="btn icon-btn" onclick="toggleEngineSound()" title="Engine Sound: ON">🎵</button>
+      </div>
+
+      <!-- Mobile control options -->
+      <div class="fb-dock" style="position: fixed; top: 24px; right: 24px; gap: 8px; pointer-events: auto;">
+        <button class="btn icon-btn" onclick="showControlMode('manual')">👆 Manual</button>
+        <button class="btn icon-btn" onclick="showControlMode('tilt')">🎯 Tilt</button>
+      </div>
+
+      <!-- Championship state display -->
+      <div class="fb-dock" style="position: fixed; top: 24px; center: 0; transform: translateX(-50%); gap: 8px; pointer-events: auto; font-size: 11px;">
+        <span id="champion-badge" style="background: var(--primary-action); color: var(--primary-action-text); padding: 4px 8px; border-radius: var(--radius-control);">Season: Active</span>
+        <button class="btn icon-btn" onclick="resetChampionship()">Reset Season</button>
+      </div>
+
+      <!-- City showcase sections -->
+      <div id="city-showcase" style="position: fixed; inset: 0; pointer-events: none; z-index: 5;"></div>
+
+      <!-- Game canvas (hidden by default, shown when launching) -->
+      <canvas id="race-canvas" style="display: none; position: fixed; inset: 0; width: 100%; height: 100%;"></canvas>
+      <div id="ui-root" style="position: fixed; inset: 0; pointer-events: none; z-index: 10;"></div>
+    </div>
+
+    <script type="module">
+      import './src/main.ts';
+
+      // City data from the Formula 1 Simulator document
+      const cities = {
+        'monte-carlo': {
+          name: 'Monte Carlo Harbor',
+          city: 'Monte Carlo',
+          country: 'MC',
+          laps: '2.36 km · 12 corners · Target 0:38.000',
+          description: 'Steep uphill climb from Turn 1 (Sainte-Dévote), sweeping high-speed casino ridge, tightest switchback hairpin (65 km/h, 14m radius), dark tunnel section with warm sodium overhead lights, and harbor chicane along superyachts moored in reflective Mediterranean water.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'venice': {
+          name: 'Venice Canal',
+          city: 'Venice',
+          country: 'IT',
+          laps: '2.68 km · 14 corners · Target 0:42.500',
+          description: 'Fast waterfront straights across wide stone causeway bridges, technical 90-degree piazza chicanes, and sweeping canal-side curves with subtle bridge crown elevation. Venetian Gothic palazzos in ochre and sienna plaster, arched stone bridges, moored gondolas, and golden-hour sunset lighting.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'milan': {
+          name: 'Milan Piazza',
+          city: 'Milan',
+          country: 'IT',
+          laps: '2.54 km · 11 corners · Target 0:34.240',
+          description: 'Long high-speed acceleration zones (320+ km/h) linking heavy-braking 90-degree boulevards and a sweeping double-apex cathedral square corner. Neoclassical marble arcades, historic Galleria glass-dome facades, tram tracks embedded in stone avenues, and warm afternoon sun shafts.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'vegas': {
+          name: 'Vegas Strip',
+          city: 'Las Vegas',
+          country: 'US',
+          laps: '3.42 km · 10 corners · Target 0:46.800',
+          description: 'Ultra-fast 1.1 km neon boulevard straight (345 km/h DRS zone), sweeping high-banked sphere curve, and technical late-braking hotel chicanes under a crisp desert night sky. Towering glass-and-steel mega-resorts, glowing animated LED billboards, illuminated fountains, and specular asphalt reflections.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'silverstone': {
+          name: 'Silverstone',
+          city: 'Silverstone',
+          country: 'GB',
+          laps: '3.85 km · 13 corners · Target 0:51.200',
+          description: 'Iconic high-speed flowing S-curves (Maggotts–Becketts–Chapel taken at 250+ km/h with 4.5G lateral load), wide runoff kerbs, and long Hangar street. Modern cantilevered glass pit-lane wing, grandstands, British countryside trees, and dramatic overcast-to-sunbreak sky lighting.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'tokyo': {
+          name: 'Tokyo Neon',
+          city: 'Tokyo',
+          country: 'JP',
+          laps: '2.95 km · 15 corners · Target 0:44.600',
+          description: 'Multi-level elevated highway loops with 6° banked sweeping turns, tight metropolitan overpass hairpins, and neon-lit tunnel transitions. Dense Shinjuku/Shibuya skyscrapers with holographic signage, overhead expressway pillars, cherry blossom trees along park sections, and damp reflective night roads.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        },
+        'marina': {
+          name: 'Marina Bay',
+          city: 'Marina Bay',
+          country: 'SG',
+          laps: '3.18 km · 16 corners · Target 0:48.900',
+          description: 'Technical night street circuit featuring rapid left-right chicane complexes, waterfront esplanade sweepers, and heavy braking zones under stadium floodlights. Futuristic glass waterfront towers, illuminated Ferris wheel skyline, bay reflections, and high-CRI stadium light towers casting crisp multiple shadows.',
+          weather: ['Dry (Clear)', 'Sunset / Night', 'Wet (Light Rain)'],
+          tireCompounds: ['Soft (peak grip/faster wear)', 'Medium (balanced)', 'Hard (endurance)'],
+          difficulty: ['Easy', 'Normal', 'Hard']
+        }
+      };
+
+      // Load existing championship from localStorage when page loads
+      let existingChampionship = null;
+      try {
+        const raw = localStorage.getItem('apex-gp:championship:v1');
+        if (raw) {
+          existingChampionship = JSON.parse(raw);
+        }
+      } catch (e) {
+        console.log('No existing championship found');
+      }
+
+      // Sound effects
+      const brakeSound = new Audio('/brake.mp3');
+      const crashSound = new Audio('/crash.mp3');
+      const engineSound = new Audio('/engine.mp3');
+      let brakeEnabled = true;
+      let crashEnabled = true;
+      let engineEnabled = true;
+
+      // Control mode state
+      let canvas;
+      let controlMode = 'manual'; // 'manual' or 'tilt'
+      let tiltAlpha = 0; // for tilt smoothing
+
+      // Initialize with first city
+      const buildingImage = new Image();
+      buildingImage.src = '/monte_carlo.png';
+      buildingImage.onload = initShowcase;
+
+      function initShowcase() {
+        showCity('monte-carlo');
+      }
+
+      // Save championship to localStorage
+      function saveChampionship(champ) {
+        try {
+          localStorage.setItem('apex-gp:championship:v1', JSON.stringify(champ));
+        } catch (e) {
+          console.log('Could not save championship');
+        }
+      }
+
+      // Start intro sequence
+      function startIntro() {
+        const introScreen = document.getElementById('intro-screen');
+        const canvasWrapper = document.getElementById('game-canvas-wrapper');
+        
+        // Wait for intro animation to complete, then show game
+        setTimeout(() => {
+          introScreen.classList.add('hidden');
+          canvasWrapper.classList.add('visible');
+          // Hide showcase and show canvas
+          document.getElementById('city-showcase').style.display = 'none';
+          canvas = document.getElementById('race-canvas');
+          canvas.style.display = 'block';
+          
+          // Initialize the game after intro
+          setTimeout(() => {
+            if (window.FreebuffGameSDK) {
+              const sdk = window.FreebuffGameSDK;
+              sdk.trackTelemetry('level_start', {
+                trackId: 'monaco',
+                mode: 'quick',
+                constructorId: 'apex',
+                weather: 'Dry (Clear)',
+                tireCompound: 'Medium',
+                difficulty: 'Normal'
+              });
+            }
+            }, 500);
+        }, 2000); // Intro lasts 2 seconds
+      }
+
+      // Show city function (kept for backward compatibility)
+      function showCity(cityId) {
+        // ... (existing code from previous version)
+        const city = cities[cityId];
+        const showcaseDiv = document.getElementById('city-showcase');
+        
+        if (!showcaseDiv) return;
+        
+        showcaseDiv.innerHTML = '';
+        
+        const card = document.createElement('div');
+        card.className = 'panel';
+        card.style.width = '100%';
+        card.style.maxWidth = '800px';
+        card.style.margin = '0 auto';
+        card.style.padding = '32px 24px';
+        card.style.textAlign = 'center';
+
+        const title = document.createElement('h1');
+        title.style.fontSize = '24px';
+        title.style.fontWeight = '600';
+        title.style.marginBottom = '16px';
+        title.style.color = '#f8f3ff';
+        title.textContent = city.name;
+
+        const meta = document.createElement('div');
+        meta.style.fontSize = '14px';
+        meta.style.color = '#c0b6dc';
+        meta.style.marginBottom = '24px';
+        meta.style.fontFamily = '"DM Mono", monospace';
+        meta.textContent = city.laps;
+
+        const desc = document.createElement('p');
+        desc.style.fontSize = '15px';
+        desc.style.lineHeight = '1.6';
+        desc.style.color = '#a196c2';
+        desc.style.marginBottom = '32px';
+        desc.textContent = city.description;
+
+        const cta = document.createElement('button');
+        cta.className = 'btn primary';
+        cta.style.fontSize = '14px';
+        cta.style.margin = '0 16px';
+        cta.style.padding = '12px 24px';
+        cta.style.minHeight = 'auto';
+        cta.onclick = () => launchGame(cityId);
+        cta.textContent = 'Race This Circuit';
+
+        const buildingImg = document.createElement('img');
+        buildingImg.src = '/monte_carlo.png';
+        buildingImg.alt = `Ultra-realistic ${city.name} buildings`;
+        buildingImg.style.width = '100%';
+        buildingImg.style.maxWidth = '600px';
+        buildingImg.style.margin = '32px 0';
+        buildingImg.style.borderRadius = '8px';
+        buildingImg.style.objectFit = 'cover';
+
+        card.appendChild(title);
+        card.appendChild(meta);
+        card.appendChild(desc);
+        card.appendChild(cta);
+        card.appendChild(buildingImg);
+        
+        showcaseDiv.appendChild(card);
+      }
+
+      function launchGame(cityId) {
+        // Hide showcase, show game intro
+        document.getElementById('city-showcase').style.display = 'none';
+        
+        // Start the intro sequence
+        startIntro();
+      }
+
+      // Sound toggle functions
+      function toggleBrakeSound() {
+        brakeEnabled = !brakeEnabled;
+        brakeSound.play().catch(() => {});
+        brakeSound.loop = true;
+        brakeSound.muted = !brakeEnabled;
+        const btn = event.target;
+        btn.style.background = brakeEnabled ? 'var(--primary-action)' : 'var(--raised)';
+        btn.style.color = brakeEnabled ? '#fff' : '#faint';
+      }
+
+      function toggleCrashSound() {
+        crashEnabled = !crashEnabled;
+        crashSound.play().catch(() => {});
+        crashSound.loop = false;
+        crashSound.muted = !crashEnabled;
+        const btn = event.target;
+        btn.style.background = crashEnabled ? 'var(--primary-action)' : 'var(--raised)';
+        btn.style.color = crashEnabled ? '#fff' : '#faint';
+      }
+
+      function toggleEngineSound() {
+        engineEnabled = !engineEnabled;
+        engineSound.play().catch(() => {});
+        engineSound.loop = true;
+        engineSound.muted = !engineEnabled;
+        const btn = event.target;
+        btn.style.background = engineEnabled ? 'var(--primary-action)' : 'var(--raised)';
+        btn.style.color = engineEnabled ? '#fff' : '#faint';
+      }
+
+      // Control mode functions
+      function showControlMode(mode) {
+        controlMode = mode;
+        const modeText = mode === 'manual' ? 'Manual Finger Controls' : 'Tilt/Steering Wheel Controls';
+        alert(`Control mode set to: ${modeText}\n\nThis preference will be applied when the game launches.`);
+      }
+
+      // Reset championship function
+      function resetChampionship() {
+        if (confirm('Reset the entire season championship? This will clear all points, wins, and completed tracks.')) {
+          existingChampionship = { completedTracks: [], standings: [], championAwarded: false, active: true, roundIndex: 0 };
+          saveChampionship(existingChampionship);
+          updateChampionBadge();
+          showCity('monte-carlo');
+        }
+      }
+
+      function updateChampionBadge() {
+        const badge = document.getElementById('champion-badge');
+        if (!badge) return;
+        if (existingChampionship && existingChampionship.completedTracks && existingChampionship.completedTracks.length > 0) {
+          badge.textContent = `Season: ${existingChampionship.completedTracks.length}/7 cities`;
+          badge.style.background = 'var(--primary-action)';
+        } else {
+          badge.textContent = 'Season: Active';
+          badge.style.background = 'var(--primary-action)';
+        }
+      }
+      
+      // Start the intro when page loads
+      window.launchGame = launchGame;
+      window.showCity = showCity;
+      window.toggleBrakeSound = toggleBrakeSound;
+      window.toggleCrashSound = toggleCrashSound;
+      window.toggleEngineSound = toggleEngineSound;
+      window.showControlMode = showControlMode;
+      window.resetChampionship = resetChampionship;
+      window.addEventListener('load', startIntro);
+    </script>
+  </body>
+</html>
