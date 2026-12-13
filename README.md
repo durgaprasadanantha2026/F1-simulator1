@@ -1,10 +1,11 @@
-# Freebuff Racing Game
+# Racing Game
 
 A browser-based racing game featuring 7 cities with championship progression, damage modeling, and sound controls.
 
 ## Project Overview
 
 This game showcases racing across 7 famous cities:
+
 - Monte Carlo
 - Venice
 - Milan
@@ -43,7 +44,7 @@ This game showcases racing across 7 famous cities:
 ## Project Structure
 
 - `src/game/profile.ts` - Profile and championship management (14 exported functions)
-- `src/main.ts` - Game entry point and ApexGpApp bootstrap
+- `src/main.ts` - Game entry point
 - `src/ui/hud.ts` - Heads-up display logic
 - `src/ui/overlays.ts` - Game overlay management
 - `index.html` - Main HTML entry with game canvas and controls

@@ -1,4 +1,4 @@
-## Contributing to Freebuff Racing Game
+## Contributing to Racing Game
 
 Thank you for considering contributing! Here's how you can help:
 
